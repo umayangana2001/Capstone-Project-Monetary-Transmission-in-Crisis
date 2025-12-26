@@ -1,0 +1,100 @@
+---
+title: "EXP"
+author: "PS/2021/156"
+date: "2025-12-19"
+output: word_document
+---
+
+```{r}
+#install.packages(c("readxl", "forecast", "tseries","ggplot2"))
+
+```
+```{r}
+library(readxl)
+library(forecast)
+library(tseries)
+library(ggplot2)
+```
+
+
+```{r}
+library(readxl)
+data <- read_excel("Monetary_transmission_data_I.xlsx")
+EXP <- ts(data$EXP,
+          start = c(2006, 1),
+          frequency = 12)
+#EXP
+
+```
+#to identify the years
+```{r}
+ggplot(data, aes(x = DATE, y = EXP)) +
+  geom_line(color = "blue") +
+  geom_point(color = "red", size = 1) +
+  geom_smooth(method = "loess", se = FALSE, color = "darkgreen") +
+  labs(title = "Time Series Plot of EXP with Trend",
+       x = "Time",
+       y = "EXP") +
+  theme_minimal()
+
+
+```
+non stationary , upward trend
+
+
+```{r}
+## Check stationarity of the variables
+
+adf.test(EXP)
+pp.test(EXP)
+kpss.test(EXP)
+
+```
+p > 0.05 in ADF → series is non-stationary
+need differencing (d = 1)
+
+Transform
+```{r}
+log_EXP <- log(EXP)
+
+plot(log_EXP, main="Log-transformed EXP", ylab="log(EXP)")
+
+```
+
+```{r}
+# First difference (trend)
+diff_EXP <- diff(log_EXP)  # or diff(exp_ts) if not logging
+
+# Seasonal difference (lag = 12 for monthly data)
+diff_SEASONAL <- diff(diff_EXP, lag = 12)
+
+# Plot differenced series
+plot(diff_SEASONAL, main="Differenced EXP (Trend + Seasonal)", ylab="ΔEXP")
+
+```
+```{r}
+library(tseries)
+
+adf.test(diff_SEASONAL)   # ADF test
+kpss.test(diff_SEASONAL)  # KPSS test
+
+```
+first differencing, and seasonal differencing, the EXP series becomes stationary.
+```{r}
+acf(diff_SEASONAL, main="ACF of Stationary EXP")
+pacf(diff_SEASONAL, main="PACF of Stationary EXP")
+
+
+```
+```{r}
+library(forecast)
+
+auto_model <- auto.arima(log_EXP,
+                         seasonal = TRUE,
+                         stepwise = FALSE,
+                         approximation = FALSE)
+
+summary(auto_model)
+
+```
+The final model, SARIMA(0,1,2)(2,0,0)[12], showed good fit with low AIC and no residual autocorrelation, making it suitable for forecasting.
